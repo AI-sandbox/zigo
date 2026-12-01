@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/logo.png" alt="Zigo Logo" width="250">
+  <img src="https://raw.githubusercontent.com/AI-sandbox/zigo/main/assets/logo.png" alt="Zigo Logo" width="250">
   <h2>Sex Checking by Zigosity Distributions</h2>
   <br>
 
@@ -16,7 +16,7 @@
 
 ---
 
-A command-line tool for sex inference from genomic data. This tool uses a distilled polynomial equation to predict genetic sex from SNP zygosity distributions and can compare predictions with provided PED files.
+A command-line tool for sex inference from genomic data. This tool predicts genetic sex from the ratio of heterozygous to homozygous-alternative SNP calls on chromosome X and can compare predictions with provided PED files.
 
 ## Installation
 
