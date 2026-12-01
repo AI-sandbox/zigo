@@ -1,16 +1,15 @@
 import argparse
+import csv
 import os
 import sys
 import time
 import logging
-import json
-import pandas as pd
-import snputils as su
+from typing import Dict
 
 from zigo.reader import read_vcf, read_bed_pgen
 from zigo.inference import run_inference
 
-MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "zigo.json")
+MODEL_PATH = os.path.join(os.path.dirname(__file__), "models", "zigo_ratio.json")
 
 def setup_logging(output_dir: str) -> logging.Logger:
     """
@@ -33,7 +32,7 @@ def setup_logging(output_dir: str) -> logging.Logger:
     )
     return logging.getLogger(__name__)
 
-def process_ped(ped_path: str, logger: logging.Logger) -> dict:
+def process_ped(ped_path: str, logger: logging.Logger) -> Dict[str, str]:
     """
     Processes the PED file, ensuring required columns exist.
     
@@ -46,20 +45,37 @@ def process_ped(ped_path: str, logger: logging.Logger) -> dict:
     """
     logger.info(f"Reading PED file: {ped_path}")
     try:
-        ped_df = pd.read_csv(ped_path, sep="\t")
+        with open(ped_path, newline="") as f:
+            rows = list(csv.DictReader(f, delimiter="\t"))
         required_columns = ["Individual ID", "Gender"]
         
-        if not all(col in ped_df.columns for col in required_columns):
+        if not rows or not all(col in rows[0] for col in required_columns):
             logger.error("The PED file must contain 'Individual ID' and 'Gender' columns.")
             sys.exit(1)
         
-        ped_dict = ped_df.set_index("Individual ID")["Gender"].to_dict()
-        
-        return {str(k): str(v) for k, v in ped_dict.items() if v in [1, 2]}
+        return {r["Individual ID"]: r["Gender"] for r in rows if r["Gender"] in ["1", "2"]}
     
-    except Exception as e:
+    except OSError as e:
         logger.error(f"Error processing PED file: {e}")
         sys.exit(1)
+
+def log_variant_stats(stats: dict, pass_only: bool, logger: logging.Logger) -> None:
+    """
+    Logs how many records were used and why the rest were excluded.
+    """
+    logger.info(f"Read {stats['num_records']} records and {stats['num_samples']} samples.")
+    logger.info(
+        f"Excluded {stats['not_chrx']} records outside chrX, {stats['par']} in the PAR "
+        f"and {stats['not_snp']} that are not biallelic SNPs."
+    )
+    if pass_only:
+        logger.info(f"Excluded {stats['not_pass']} records with FILTER other than PASS or '.'.")
+    elif stats["not_pass"] > 0:
+        logger.warning(
+            f"{stats['not_pass']} records used have FILTER other than PASS or '.'; "
+            f"use --pass-only to exclude them."
+        )
+    logger.info(f"Using {stats['num_snps_input']} SNPs.")
 
 def main() -> None:
     """
@@ -84,6 +100,17 @@ def main() -> None:
         required=False, 
         help="Path to the PED file containing 'Individual ID' and 'Gender'"
     )
+    parser.add_argument(
+        "--pass-only",
+        action="store_true",
+        help="Use only VCF records with FILTER = PASS or '.'"
+    )
+    parser.add_argument(
+        "-t", "--threads",
+        type=int,
+        default=1,
+        help="Threads for reading VCF files (default: 1)"
+    )
     
     args = parser.parse_args()
 
@@ -98,15 +125,20 @@ def main() -> None:
     try:
         logger.info(f"Reading input file: {input_file}...")
         if input_file.endswith((".vcf", ".vcf.gz")):
-            transformed_data, vcf_data, stats = read_vcf(input_file)
+            transformed_data, vcf_data, stats = read_vcf(input_file, pass_only=args.pass_only, threads=args.threads)
         else:
+            if args.pass_only:
+                logger.warning("--pass-only is ignored: BED/PGEN files have no FILTER column.")
             transformed_data, vcf_data, stats = read_bed_pgen(input_file)
     except Exception as e:
         logger.error(f"Failed to process input file: {e}")
         sys.exit(1)
     
     logger.info(f"File processed in {time.time() - start_time:.4f} seconds.")
-    logger.info(f"Loaded {stats['num_snps_input']} SNPs and {stats['num_samples']} samples.")
+    log_variant_stats(stats, args.pass_only, logger)
+    if stats["num_snps_input"] == 0:
+        logger.error("No biallelic SNPs left in the non-PAR region of chrX (chromosome X, chrX or 23).")
+        sys.exit(1)
     
     sample_ids = vcf_data.samples
     ped_sex = process_ped(args.ped, logger) if args.ped else None
@@ -118,12 +150,12 @@ def main() -> None:
 
     sexcheck_file = os.path.join(output_dir, "results.sexcheck")
     with open(sexcheck_file, "w") as f:
-        f.write(str(sexcheck))
+        f.write(sexcheck + "\n")
     logger.info(f"Results saved to: {sexcheck_file}")
 
     nosex_file = os.path.join(output_dir, "results.nosex")
     with open(nosex_file, "w") as f:
-        f.write(nosex)
+        f.write(nosex + "\n" if nosex else "")
     logger.info(f"No sex information saved to: {nosex_file}")
 
 if __name__ == '__main__':

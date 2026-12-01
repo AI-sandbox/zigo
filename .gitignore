@@ -177,3 +177,6 @@ sexcheck.log
 results.sexcheck
 results.nosex
 info.json
+.ruff_cache/
+# Compiled on first run
+zigo/native/vcf_reader

@@ -1,12 +1,12 @@
 import numpy as np
 import re
 import json
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 def format_sexcheck_report(
-    outputs: Tuple[np.ndarray], 
+    outputs: Tuple[np.ndarray, np.ndarray], 
     sample_ids: Optional[List[str]] = None, 
-    pedsex: Optional[dict] = None
+    pedsex: Optional[Dict[str, str]] = None
 ) -> Tuple[str, str]:
     """
     Formats inference outputs into PLINK2-style reports.
@@ -25,7 +25,8 @@ def format_sexcheck_report(
     
     if sample_ids is None:
         sample_ids = [f"sample{i+1}" for i in range(n_samples)]
-    
+    pedsex = pedsex or {}
+
     snpsex_list = []
     status_list = []
     pedsex_list = []
@@ -156,27 +157,47 @@ def run_poly_inference(data: np.ndarray, poly_model: dict) -> Tuple[np.ndarray, 
 
     return predictions, probabilities
 
+def run_ratio_inference(data: np.ndarray, intercept: float) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Ratio rule: z = hom_alt/het + intercept, P(male) = sigmoid(z).
+    Equivalent to: male if het/hom_alt < -1/intercept. Samples without heterozygous calls are male.
+    Columns of data: proportions of hom-ref, het and hom-alt.
+    """
+    X = data.astype(np.float64, copy=False)
+    het, hom_alt = X[:, 1], X[:, 2]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = np.where(het > 0, hom_alt / np.where(het > 0, het, 1.0) + intercept, np.inf)
+    p_male = _clip01(_sigmoid(np.clip(z, -500, 500)))
+    p_male[het == 0] = 1.0
+    probabilities = np.column_stack([p_male, 1.0 - p_male])
+    predictions = (probabilities[:, 1] >= 0.5).astype(int)  # 0 = male, 1 = female
+    return predictions, probabilities
+
 def run_inference(
     data: np.ndarray,
     model_path: str,
     sample_ids: Optional[List[str]] = None,
-    pedsex: Optional[List[str]] = None,
-) -> str:
+    pedsex: Optional[Dict[str, str]] = None,
+) -> Tuple[str, str]:
     """
-    Runs polynomial inference on the input data.
+    Runs inference on the input data with a ratio model ("type": "ratio") or a polynomial model.
     
     Parameters:
         data: Input array of zygosity counts
-        model_path: Path to the polynomial model JSON file
+        model_path: Path to the model JSON file
         sample_ids: Optional list of sample identifiers
         pedsex: Optional dictionary mapping sample IDs to known sex labels
     
     Returns:
         Tuple of (sexcheck_report, nosex_report) as formatted strings
     """
-    poly_model = parse_poly_json(model_path)
+    with open(model_path, "r") as f:
+        d = json.load(f)
     x = data.astype(np.float64, copy=False)
-    predictions, probabilities = run_poly_inference(x, poly_model)
+    if d.get("type") == "ratio":
+        predictions, probabilities = run_ratio_inference(x, float(d["intercept"]))
+    else:
+        predictions, probabilities = run_poly_inference(x, parse_poly_json(model_path))
     outputs = (predictions, probabilities)
 
     return format_sexcheck_report(outputs, sample_ids=sample_ids, pedsex=pedsex)

@@ -47,7 +47,7 @@ pip install git+https://github.com/AI-sandbox/zigo.git
 ## Usage
 
 ```bash:sex-check/README.md
-zigo -i INPUT_FILE -o OUTPUT_DIR [--ped PED_FILE]
+zigo -i INPUT_FILE -o OUTPUT_DIR [--ped PED_FILE] [--pass-only] [-t THREADS]
 ```
 
 ### Arguments
@@ -55,6 +55,12 @@ zigo -i INPUT_FILE -o OUTPUT_DIR [--ped PED_FILE]
 - `-i, --input`: Path to the genomic input file (.vcf, .vcf.gz, .bed, .pgen)
 - `-o, --output`: Directory for saving results
 - `--ped`: (Optional) Path to the PED file containing 'Individual ID' and 'Gender' columns
+- `--pass-only`: (Optional) Use only VCF records with `FILTER` = `PASS` or `.`. Recommended for single-sample VCFs, whose low-quality calls (e.g. DeepVariant `RefCall`) are kept with another `FILTER` value. Ignored for BED/PGEN.
+- `-t, --threads`: (Optional) Threads for reading VCF files (default: 1). BGZF-compressed VCFs (`bgzip`, the usual `.vcf.gz`) are decompressed in parallel; records are parsed in parallel for any VCF.
+
+### Variant Selection
+
+Zigo always uses only **biallelic SNPs** in the **non-PAR region of chromosome X** (named `X`, `chrX` or `23`): positions 2,781,480-154,931,043, the non-PAR region shared by GRCh37 and GRCh38, so no genome build needs to be specified. Haploid genotypes (hemizygous males) are counted as homozygous. In files with more than one sample, each site is polarized so that its most frequent allele is counted as the reference, which makes the result independent of the REF/ALT assignment (e.g. arrays with provisional reference alleles). The log reports how many records were used and why the rest were excluded.
 
 ### Input Format Requirements
 
@@ -74,7 +80,7 @@ zigo -i INPUT_FILE -o OUTPUT_DIR [--ped PED_FILE]
   - `PEDSEX`: Sex as provided in the PED file (1=male, 2=female, NA=not available)
   - `SNPSEX`: Predicted sex from SNP data (1=male, 2=female)
   - `STATUS`: Comparison result ("OK" if PEDSEX matches SNPSEX, "PROBLEM" if they differ)
-  - `F`: Probability score for the predicted sex label
+  - `F`: Predicted probability of the sample being male
   
   Columns related to Y chromosome have been skipped. 
 - `results.nosex`: List of samples with no sex information
