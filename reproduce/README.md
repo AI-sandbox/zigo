@@ -34,7 +34,7 @@ mkdir -p $ZIGO_WORK/data/labels && cp data/labels/*.ped $ZIGO_WORK/data/labels/
 
 Every VCF needs its index (`.csi` or `.tbi`) next to it.
 
-The 1KGP and HGDP files come from the chromosome X VCF of the gnomAD v3.1.2 HGDP + 1KGP subset (GRCh38), restricted to variants with MAF >= 0.1. In that release the heterozygous calls of samples inferred to be XY are already set to missing outside the pseudoautosomal regions. Label files have the columns `Individual ID` and `Gender` (1 = male, 2 = female). `data/sample_meta.tsv` holds the population, region and gnomAD karyotype of each 1KGP and HGDP sample.
+The 1KGP and HGDP files come from the chromosome X VCF of the gnomAD v3.1.2 HGDP + 1KGP subset (GRCh38), restricted to variants with MAF >= 0.1. In that release the heterozygous calls of samples inferred to be XY are already set to missing outside the pseudoautosomal regions. Label files have the columns `Individual ID` and `Gender` (1 = male, 2 = female). `data/sample_meta.tsv` holds the population, region and gnomAD karyotype of the 2,428 samples of both sets.
 
 ## Steps
 
@@ -67,3 +67,26 @@ python figures/unmasked_ratio.py            # ratios of the XY samples with the 
 ```
 
 Without the UK Biobank files, run steps 1 and 3 for the other datasets only and remove `ukb` from the lists in `figures/`. The simulation is not seeded and the symbolic regression runs in parallel, so new runs give different genomes and may give slightly different constants.
+
+## Data sources and attribution
+
+The Apache License 2.0 of this repository covers the code, not the third-party data listed here, which keep the terms of their sources. There are no individual genotypes in this folder and no UK Biobank data.
+
+| File in `data` | Content | Source |
+|---|---|---|
+| `kgp_sites.tsv.gz`, `hgdp_sites.tsv.gz` | positions and variant IDs | gnomAD v3.1.2, HGDP + 1KGP subset |
+| `sample_meta.tsv` | population, region, karyotype and ploidies inferred from read depth | gnomAD v3.1.2, HGDP + 1KGP subset |
+| `labels/kgp.ped` | recorded sex | 1000 Genomes Project pedigree file |
+| `labels/hgdp.ped` | recorded sex | HGDP metadata of Bergstrom et al. 2020; IGSR for samples absent from it |
+| `hgdp_single_manifest.tsv` | recorded sex and links to the alignments | IGSR |
+
+`kgp_evaluation_samples.txt` and `kgp_reference_samples.txt` are our split of the 1KGP samples, and `symbolic_regression/sample.npz` contains simulated profiles only.
+
+If you use these data, please cite their sources:
+
+- gnomAD (https://gnomad.broadinstitute.org) and Koenig et al., Genome Research 2024, doi:10.1101/gr.278378.123
+- 1000 Genomes Project Consortium, Nature 2015, doi:10.1038/nature15393, and Byrska-Bishop et al., Cell 2022, doi:10.1016/j.cell.2022.08.004
+- HGDP: Bergstrom et al., Science 2020, doi:10.1126/science.aay5012
+- IGSR: Fairley et al., Nucleic Acids Research 2020, doi:10.1093/nar/gkz836
+
+Users of gnomAD data agree not to attempt to reidentify participants.
