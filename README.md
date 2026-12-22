@@ -40,7 +40,7 @@ pip install git+https://github.com/AI-sandbox/zigo.git
 
 ## Key Features
 
-- **Genetic Sex Prediction**: Accurately predicts genetic sex from genomic data using a machine learning model
+- **Genetic Sex Prediction**: Calls a sample male when its heterozygous / homozygous-alternative ratio on chromosome X is below 0.113, without allele frequencies or a reference panel
 - **PED File Integration**: Optional comparison with provided sex information from PED files (requires "Individual ID" and "Gender" columns)
 - **Comprehensive Logging**: Detailed logs of the analysis process
 
@@ -80,11 +80,19 @@ Zigo always uses only **biallelic SNPs** in the **non-PAR region of chromosome X
   - `PEDSEX`: Sex as provided in the PED file (1=male, 2=female, NA=not available)
   - `SNPSEX`: Predicted sex from SNP data (1=male, 2=female)
   - `STATUS`: Comparison result ("OK" if PEDSEX matches SNPSEX, "PROBLEM" if they differ)
-  - `F`: Predicted probability of the sample being male
+  - `F`: Score of the rule, P(male) (above 0.5 = male). It is a decision score, not a calibrated probability
   
   Columns related to Y chromosome have been skipped. 
 - `results.nosex`: List of samples with no sex information
 - `sexcheck.log`: Detailed log of the analysis process
+
+## Scope
+
+Zigo tells whether a sample carries one X haplotype (reported as male) or two different ones (reported as female). It does not read the Y chromosome and does not resolve karyotypes: for example, a 45,X sample is reported as male. Treat a result that disagrees with the recorded sex as a flag for follow-up.
+
+## Reproducing the paper
+
+The code of the benchmark, simulation, tables and figures is in [reproduce/](reproduce/).
 
 ## License
 
